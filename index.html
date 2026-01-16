@@ -1,0 +1,609 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEON STRIKER - Cyberpunk Space Shooter</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0a0e27 0%, #1a0033 100%);
+            color: white;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .game-container {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+        }
+
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            min-width: 200px;
+        }
+
+        canvas {
+            background: radial-gradient(ellipse at center, #0f1729 0%, #050510 100%);
+            display: block;
+            border: 3px solid #00ffff;
+            box-shadow: 
+                0 0 30px rgba(0, 255, 255, 0.6),
+                inset 0 0 30px rgba(0, 255, 255, 0.1),
+                0 0 60px rgba(255, 0, 255, 0.3);
+            border-radius: 12px;
+        }
+
+        .title {
+            text-align: center;
+            font-size: 28px;
+            font-weight: bold;
+            text-shadow: 0 0 20px #00ffff, 0 0 40px #ff00ff;
+            letter-spacing: 3px;
+            margin-bottom: 15px;
+            color: #00ffff;
+        }
+
+        .hud-panel {
+            background: rgba(0, 255, 255, 0.05);
+            border: 2px solid #00ffff;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+        }
+
+        .hud-item {
+            margin-bottom: 12px;
+            font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .hud-label {
+            color: #00ffff;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .hud-value {
+            color: #ff00ff;
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        .health-bar-container {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #00ffff;
+            border-radius: 4px;
+            height: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .health-bar {
+            background: linear-gradient(90deg, #00ff00 0%, #00ff88 100%);
+            height: 100%;
+            width: 100%;
+            transition: width 0.2s;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.8);
+        }
+
+        .controls {
+            background: rgba(255, 0, 255, 0.05);
+            border: 2px solid #ff00ff;
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 12px;
+            color: #ff00ff;
+            text-align: center;
+            line-height: 1.6;
+        }
+
+        .controls kbd {
+            background: rgba(255, 0, 255, 0.2);
+            padding: 2px 6px;
+            border-radius: 3px;
+            border: 1px solid #ff00ff;
+            color: #ff00ff;
+        }
+
+        .status-panel {
+            background: rgba(255, 165, 0, 0.05);
+            border: 2px solid #ffa500;
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 13px;
+            color: #ffa500;
+            text-align: center;
+        }
+
+        .game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            border-radius: 12px;
+        }
+
+        .game-over-screen.active {
+            display: flex;
+        }
+
+        .game-over-text {
+            font-size: 48px;
+            font-weight: bold;
+            color: #ff0000;
+            text-shadow: 0 0 30px #ff0000;
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+        }
+
+        .final-score {
+            font-size: 24px;
+            color: #00ffff;
+            margin-bottom: 30px;
+            text-shadow: 0 0 20px #00ffff;
+        }
+
+        .restart-text {
+            font-size: 16px;
+            color: #ffff00;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.3; }
+        }
+
+        @keyframes glow {
+            0%, 100% { text-shadow: 0 0 10px #00ffff, 0 0 20px #00ffff; }
+            50% { text-shadow: 0 0 20px #00ffff, 0 0 40px #ff00ff; }
+        }
+
+        .wave-indicator {
+            animation: glow 1.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+
+<div class="title">⚡ NEON STRIKER ⚡</div>
+
+<div class="game-container">
+    <div class="left-panel">
+        <div class="hud-panel">
+            <div class="hud-item">
+                <span class="hud-label">SCORE</span>
+                <span class="hud-value" id="scoreVal">0</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">WAVE</span>
+                <span class="hud-value wave-indicator" id="waveVal">1</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">COMBO</span>
+                <span class="hud-value" id="comboVal">0x</span>
+            </div>
+        </div>
+
+        <div class="hud-panel">
+            <div class="hud-item" style="flex-direction: column; align-items: flex-start;">
+                <span class="hud-label" style="margin-bottom: 8px;">SHIELD</span>
+                <div class="health-bar-container">
+                    <div class="health-bar" id="healthBar" style="width: 100%;"></div>
+                </div>
+                <span style="font-size: 12px; color: #00ff88; margin-top: 4px;" id="healthText">100/100</span>
+            </div>
+        </div>
+
+        <div class="status-panel">
+            <div style="margin-bottom: 8px;">⚙️ STATUS</div>
+            <div id="statusText" style="font-size: 11px; line-height: 1.8;">Ready...</div>
+        </div>
+
+        <div class="controls">
+            <div style="margin-bottom: 8px; font-weight: bold;">⌨️ CONTROLS</div>
+            <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> - Move</div>
+            <div><kbd>SPACE</kbd> - Fire</div>
+            <div style="margin-top: 8px; color: #00ffff;">Collect ★ for power-ups</div>
+        </div>
+    </div>
+
+    <div style="position: relative;">
+        <canvas id="game" width="600" height="700"></canvas>
+        <div class="game-over-screen" id="gameOverScreen">
+            <div class="game-over-text">SYSTEM FAILURE</div>
+            <div class="final-score">FINAL SCORE: <span id="finalScore">0</span></div>
+            <div class="restart-text">Press SPACE to restart...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const gameOverScreen = document.getElementById("gameOverScreen");
+
+// UI Elements
+const scoreEl = document.getElementById("scoreVal");
+const waveEl = document.getElementById("waveVal");
+const comboEl = document.getElementById("comboVal");
+const healthBar = document.getElementById("healthBar");
+const healthText = document.getElementById("healthText");
+const statusText = document.getElementById("statusText");
+const finalScoreEl = document.getElementById("finalScore");
+
+// Game State
+let score = 0;
+let combo = 0;
+let wave = 1;
+let gameOver = false;
+let lastShot = 0;
+let waveStartTime = Date.now();
+let enemiesKilledThisWave = 0;
+
+// Player
+const player = {
+    x: canvas.width / 2 - 15,
+    y: canvas.height - 80,
+    width: 30,
+    height: 40,
+    speed: 7,
+    health: 100,
+    maxHealth: 100,
+    color: "#00ffff",
+    invulnerable: 0
+};
+
+let bullets = [];
+let enemies = [];
+let powerUps = [];
+let particles = [];
+let keys = {};
+
+// Particle System
+function createParticles(x, y, color, count = 8) {
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x, y,
+            vx: (Math.random() - 0.5) * 8,
+            vy: (Math.random() - 0.5) * 8,
+            life: 30,
+            color,
+            size: Math.random() * 3 + 1
+        });
+    }
+}
+
+// Input Handling
+document.addEventListener("keydown", e => keys[e.code] = true);
+document.addEventListener("keyup", e => keys[e.code] = false);
+
+function spawnEnemy() {
+    if (gameOver) return;
+    
+    const size = 25 + Math.random() * 15;
+    const difficulty = 1 + Math.floor(wave / 3) * 0.5;
+    
+    enemies.push({
+        x: Math.random() * (canvas.width - size),
+        y: -size,
+        size: size,
+        speed: (1.5 + Math.random() * 1) * difficulty,
+        health: 1 + Math.floor(wave / 5),
+        maxHealth: 1 + Math.floor(wave / 5),
+        color: wave % 2 === 0 ? "#ff0080" : "#ff4444"
+    });
+}
+
+let spawnRate = 1000;
+let spawnTimer = setInterval(() => {
+    spawnRate = Math.max(400, 1000 - wave * 30);
+    clearInterval(spawnTimer);
+    spawnTimer = setInterval(spawnEnemy, spawnRate);
+}, 100);
+
+function spawnPowerUp(x, y) {
+    const types = ["health", "rapid"];
+    const type = types[Math.floor(Math.random() * types.length)];
+    
+    powerUps.push({
+        x, y,
+        size: 20,
+        type,
+        speed: 2,
+        rotation: 0
+    });
+}
+
+function update() {
+    if (gameOver) {
+        if (keys["Space"]) location.reload();
+        return;
+    }
+
+    // Player Movement
+    if ((keys["KeyW"] || keys["ArrowUp"]) && player.y > 10) player.y -= player.speed;
+    if ((keys["KeyS"] || keys["ArrowDown"]) && player.y < canvas.height - player.height - 10) player.y += player.speed;
+    if ((keys["KeyA"] || keys["ArrowLeft"]) && player.x > 0) player.x -= player.speed;
+    if ((keys["KeyD"] || keys["ArrowRight"]) && player.x < canvas.width - player.width) player.x += player.speed;
+
+    // Player Invulnerability
+    if (player.invulnerable > 0) player.invulnerable--;
+
+    // Shooting
+    const shootCooldown = keys["KeyE"] ? 100 : 200;
+    if (keys["Space"]) {
+        const now = Date.now();
+        if (now - lastShot > shootCooldown) {
+            bullets.push({ 
+                x: player.x + player.width/2 - 2, 
+                y: player.y,
+                vx: 0,
+                vy: -12
+            });
+            createParticles(player.x + player.width/2, player.y, "#ffff00", 3);
+            lastShot = now;
+        }
+    }
+
+    // Update Particles
+    particles = particles.filter(p => p.life > 0);
+    particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+    });
+
+    // Update Bullets
+    bullets.forEach(b => {
+        b.y += b.vy;
+    });
+    bullets = bullets.filter(b => b.y > -10);
+
+    // Update Enemies
+    enemies.forEach(e => e.y += e.speed);
+
+    // Update Power-ups
+    powerUps.forEach(p => {
+        p.y += p.speed;
+        p.rotation += 0.1;
+    });
+    powerUps = powerUps.filter(p => p.y < canvas.height + 50);
+
+    // Collision: Bullets vs Enemies
+    bullets.forEach((b, bi) => {
+        enemies.forEach((e, ei) => {
+            if (b.x < e.x + e.size && b.x + 4 > e.x && 
+                b.y < e.y + e.size && b.y + 10 > e.y) {
+                
+                e.health--;
+                createParticles(b.x, b.y, e.color, 6);
+                bullets.splice(bi, 1);
+                
+                if (e.health <= 0) {
+                    enemies.splice(ei, 1);
+                    score += wave * 10;
+                    combo++;
+                    enemiesKilledThisWave++;
+                    
+                    if (Math.random() < 0.3) {
+                        spawnPowerUp(e.x + e.size/2, e.y);
+                    }
+                    
+                    if (enemiesKilledThisWave >= 10 + wave * 2) {
+                        wave++;
+                        enemiesKilledThisWave = 0;
+                        statusText.innerText = `WAVE ${wave} UNLOCKED!\nDifficulty +${Math.floor(wave/3)}`;
+                    }
+                }
+                
+                scoreEl.innerText = score;
+                comboEl.innerText = combo + "x";
+            }
+        });
+    });
+
+    // Collision: Player vs Power-ups
+    powerUps.forEach((p, pi) => {
+        if (p.x < player.x + player.width && p.x + p.size > player.x &&
+            p.y < player.y + player.height && p.y + p.size > player.y) {
+            
+            if (p.type === "health") {
+                player.health = Math.min(player.maxHealth, player.health + 30);
+                statusText.innerText = "⚕️ SHIELD RESTORED";
+                createParticles(p.x, p.y, "#00ff88", 10);
+            } else if (p.type === "rapid") {
+                keys["KeyE"] = true;
+                setTimeout(() => delete keys["KeyE"], 5000);
+                statusText.innerText = "⚡ RAPID FIRE!";
+                createParticles(p.x, p.y, "#ffff00", 10);
+            }
+            
+            powerUps.splice(pi, 1);
+        }
+    });
+
+    // Collision: Enemies vs Player
+    enemies.forEach((e, ei) => {
+        if (e.x < player.x + player.width && e.x + e.size > player.x &&
+            e.y < player.y + player.height && e.y + e.size > player.y) {
+            
+            if (player.invulnerable <= 0) {
+                player.health -= 25;
+                player.invulnerable = 60;
+                createParticles(player.x + player.width/2, player.y + player.height/2, "#ff0000", 15);
+                combo = 0;
+                
+                if (player.health <= 0) {
+                    gameOver = true;
+                    gameOverScreen.classList.add("active");
+                    finalScoreEl.innerText = score;
+                }
+            }
+        }
+    });
+
+    enemies = enemies.filter(e => e.y < canvas.height + 50);
+
+    // Update HUD
+    const percent = (player.health / player.maxHealth) * 100;
+    healthBar.style.width = percent + "%";
+    healthText.innerText = `${player.health}/${player.maxHealth}`;
+    waveEl.innerText = wave;
+}
+
+function draw() {
+    // Background gradient
+    const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    gradient.addColorStop(0, "#0f1729");
+    gradient.addColorStop(0.5, "#1a0033");
+    gradient.addColorStop(1, "#0a0e27");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Grid effect
+    ctx.strokeStyle = "rgba(0, 255, 255, 0.05)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < canvas.width; i += 30) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, canvas.height);
+        ctx.stroke();
+    }
+    for (let i = 0; i < canvas.height; i += 30) {
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(canvas.width, i);
+        ctx.stroke();
+    }
+
+    // Draw Particles
+    particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.life / 30;
+        ctx.fillRect(p.x - p.size/2, p.y - p.size/2, p.size, p.size);
+        ctx.globalAlpha = 1;
+    });
+
+    // Draw Power-ups
+    powerUps.forEach(p => {
+        ctx.save();
+        ctx.translate(p.x + p.size/2, p.y + p.size/2);
+        ctx.rotate(p.rotation);
+        
+        ctx.fillStyle = p.type === "health" ? "#00ff88" : "#ffff00";
+        ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size);
+        
+        ctx.strokeStyle = p.type === "health" ? "#00ffff" : "#ff00ff";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-p.size/2, -p.size/2, p.size, p.size);
+        
+        ctx.fillStyle = "white";
+        ctx.font = "bold 12px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(p.type === "health" ? "⚕" : "⚡", 0, 0);
+        
+        ctx.restore();
+    });
+
+    // Draw Bullets
+    ctx.fillStyle = "#ffff00";
+    bullets.forEach(b => {
+        ctx.fillRect(b.x, b.y, 4, 12);
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = "#ffff00";
+    });
+    ctx.shadowBlur = 0;
+
+    // Draw Enemies
+    enemies.forEach(e => {
+        ctx.fillStyle = e.color;
+        ctx.fillRect(e.x, e.y, e.size, e.size);
+        
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(e.x, e.y, e.size, e.size);
+        
+        // Health bar for enemies
+        if (e.maxHealth > 1) {
+            const healthPercent = e.health / e.maxHealth;
+            ctx.fillStyle = "#00ff00";
+            ctx.fillRect(e.x, e.y - 8, e.size * healthPercent, 4);
+            ctx.strokeStyle = "#00ffff";
+            ctx.strokeRect(e.x, e.y - 8, e.size, 4);
+        }
+    });
+
+    // Draw Player
+    ctx.save();
+    ctx.globalAlpha = player.invulnerable > 0 ? 0.5 : 1;
+    
+    ctx.fillStyle = player.color;
+    ctx.beginPath();
+    ctx.moveTo(player.x + player.width / 2, player.y); // Tip
+    ctx.lineTo(player.x, player.y + player.height);
+    ctx.lineTo(player.x + player.width / 2 - 8, player.y + player.height - 10);
+    ctx.lineTo(player.x + player.width / 2 + 8, player.y + player.height - 10);
+    ctx.lineTo(player.x + player.width, player.y + player.height);
+    ctx.closePath();
+    ctx.fill();
+    
+    // Player glow
+    ctx.strokeStyle = "#ff00ff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    
+    // Engine glow
+    ctx.fillStyle = "#ff0080";
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = "#ff0080";
+    ctx.fillRect(player.x + player.width/2 - 5, player.y + player.height - 5, 10, 8);
+    ctx.shadowBlur = 0;
+    
+    ctx.restore();
+
+    if (gameOver) {
+        ctx.fillStyle = "rgba(0,0,0,0)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+}
+
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+
+</body>
+</html>
